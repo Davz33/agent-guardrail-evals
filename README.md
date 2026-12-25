@@ -16,7 +16,7 @@ That command writes `.demo-output/live-<model>.json` and `.html`. It needs a run
 
 ![Live Shiny guardrail console with reactive pack, severity, and outcome charts](docs/screenshots/workbench.png)
 
-Live demo: <https://court-nine-expense-shelter.trycloudflare.com> — hosted Shiny guardrail console (Cloudflare Quick Tunnel; live while the local demo runs).
+Live demo: <https://agent-guardrail-evals-workbench.telezueri.workers.dev> — Cloudflare-hosted Shiny guardrail console (Cloudflare Containers; wakes on the first request after idle).
 
 ## Workflow
 
@@ -147,6 +147,18 @@ On this laptop, 24 December 2026, 19,715 public cases, mean of 7 runs after one 
 Fastest on that run: Rattle (host build).
 
 ![Bench report](screenshots/bench-report.png)
+
+## Cloudflare Containers
+
+The hosted workbench runs on Cloudflare Containers (one `basic` instance, sleeps after 10 minutes idle). To redeploy from the repo root:
+
+```bash
+cd cloudflare
+npm install
+npx wrangler deploy
+```
+
+`wrangler.jsonc` builds the image from the repo root with `.dockerignore`, pins the public host in `src/index.ts`, and proxies WebSockets to Shiny.
 
 ## Honesty
 
