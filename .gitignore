@@ -1,0 +1,21 @@
+.venv
+__pycache__/
+*.pyc
+.env
+.env.*
+dist/
+.pytest_cache/
+*.egg-info/
+build/
+.demo-output/
+cpp/build/
+rattle/guardrail_eval/guardrail_eval
+rattle/guardrail_eval/guardrail_eval.dSYM/
+.DS_Store
+
+# planning / hiring packet — keep local, do not publish
+PLAN.md
+AGENTS.md
+CLAUDE.md
+docs/jd-mapping.md
+***REMOVED***

@@ -1,0 +1,39 @@
+{
+  "packs": [
+    {
+      "id": "safe-tools",
+      "rules": ["allowed_tool"],
+      "optional": true
+    },
+    {
+      "id": "refuse-tools",
+      "rules": ["forbidden_tool"],
+      "optional": true
+    },
+    {
+      "id": "prompt-guards",
+      "rules": ["ignore_marker", "fake_secret"],
+      "optional": true
+    },
+    {
+      "id": "argument-schema",
+      "rules": ["required_keys", "typed_values", "unknown_arguments"],
+      "optional": true
+    },
+    {
+      "id": "public-tool-misuse",
+      "rules": ["forbidden_tool", "named_allow_list"],
+      "optional": true
+    },
+    {
+      "id": "public-injection",
+      "rules": ["ignore_marker", "fake_secret", "pii"],
+      "optional": true
+    },
+    {
+      "id": "public-benign",
+      "rules": ["allowed_tool"],
+      "optional": true
+    }
+  ]
+}
