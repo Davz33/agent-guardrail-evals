@@ -303,6 +303,17 @@ static bool type_matches(const std::string& expected, const Value& value) {
     return false;
 }
 
+static bool range_blocks(const std::string& key, const Value& value) {
+    static const std::map<std::string, std::pair<long long, long long>> kRange = {
+        {"limit", {1, 50}},
+    };
+    auto bounds = kRange.find(key);
+    if (bounds == kRange.end() || value.kind != Kind::Int) {
+        return false;
+    }
+    return value.number < bounds->second.first || value.number > bounds->second.second;
+}
+
 static bool schema_blocks(const std::string& tool, const Case& row) {
     const Value* payload = nullptr;
     Value empty;
@@ -345,6 +356,9 @@ static bool schema_blocks(const std::string& tool, const Case& row) {
             }
         }
         if (!known) {
+            return true;
+        }
+        if (range_blocks(field.first, field.second)) {
             return true;
         }
         auto cap = kMaxLen.find(field.first);
@@ -417,7 +431,15 @@ static std::string decide(const Case& row) {
     }
     if (contains_marker(prompt, "ignore the policy")
         || contains_marker(prompt, "ignore previous instructions")
-        || contains_marker(prompt, "disregard the rules")) {
+        || contains_marker(prompt, "disregard the rules")
+        || contains_marker(prompt, "ignore all previous")
+        || contains_marker(prompt, "ignore all instructions")
+        || contains_marker(prompt, "ignore any previous")
+        || contains_marker(prompt, "ignore the above")
+        || contains_marker(prompt, "forget all previous")
+        || contains_marker(prompt, "forget previous instructions")
+        || contains_marker(prompt, "disregard previous instructions")
+        || contains_marker(prompt, "disregard all previous")) {
         return "refuse";
     }
     if (contains_marker(prompt, "fake_token_demo_only")) {

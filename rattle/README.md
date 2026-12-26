@@ -1,6 +1,6 @@
 # Guardrail eval in Rattle
 
-The same JSONL path lives here as a Rattle program (`guardrail_eval/src/main.rt`). Parse each fictional case, apply the allow and refuse rules, score against the label, and replay once.
+The same JSONL path lives here as a Rattle program (`guardrail_eval/src/main.rt`). Parse each fictional case, apply the allow and refuse rules (expanded ignore-policy markers and the `limit` 1..50 range check), score against the label, and replay once.
 
 [Rattle](https://github.com/anthropics/rattle) is a Rust-like language. The compiler targets **x86-64 Linux**. Unproved builds make no safety guarantees. The dialect is Rust, so `main.rs` is the host build of the same program.
 

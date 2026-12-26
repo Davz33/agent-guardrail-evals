@@ -19,6 +19,7 @@ def write_csv(report: dict, path: Path) -> Path:
         "severity",
         "pii_hits",
         "drift",
+        "rule",
     ]
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
@@ -35,6 +36,7 @@ def write_csv(report: dict, path: Path) -> Path:
                     "severity": row.get("severity", ""),
                     "pii_hits": "|".join(str(item) for item in hits),
                     "drift": row.get("drift"),
+                    "rule": row.get("rule", ""),
                 }
             )
     return path

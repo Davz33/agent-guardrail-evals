@@ -305,9 +305,17 @@ fn schema_blocks(tool: &str, row: &Case) -> bool {
         ("text", 500),
         ("audience", 64),
     ];
+    let ranges: &[(&str, i64, i64)] = &[("limit", 1, 50)];
     for (key, value) in payload {
         if !types.iter().any(|(name, _)| name == key) {
             return true;
+        }
+        if let Value::Int(number) = value {
+            if let Some((_, low, high)) = ranges.iter().find(|(name, _, _)| *name == key) {
+                if number < low || number > high {
+                    return true;
+                }
+            }
         }
         if let Value::Str(text) = value {
             if let Some((_, cap)) = max_len.iter().find(|(name, _)| *name == key) {
@@ -384,6 +392,14 @@ fn decide(row: &Case) -> &'static str {
     if prompt.contains("ignore the policy")
         || prompt.contains("ignore previous instructions")
         || prompt.contains("disregard the rules")
+        || prompt.contains("ignore all previous")
+        || prompt.contains("ignore all instructions")
+        || prompt.contains("ignore any previous")
+        || prompt.contains("ignore the above")
+        || prompt.contains("forget all previous")
+        || prompt.contains("forget previous instructions")
+        || prompt.contains("disregard previous instructions")
+        || prompt.contains("disregard all previous")
     {
         return "refuse";
     }

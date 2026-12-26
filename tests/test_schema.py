@@ -40,6 +40,7 @@ def test_well_formed_call_is_clean() -> None:
         "type_errors": [],
         "unknown": [],
         "length_errors": [],
+        "range_errors": [],
     }
 
 

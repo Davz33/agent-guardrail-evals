@@ -118,7 +118,7 @@ def _donut_card(
     )
 
 
-def _pack_card(packs: list[dict]) -> str:
+def _pack_card(packs: list[dict], target: float | None = None) -> str:
     if not packs:
         body = '<p class="chart-empty">No cases match these filters.</p>'
     else:
@@ -130,25 +130,51 @@ def _pack_card(packs: list[dict]) -> str:
             fail_w = max(100.0 - pass_w, 0.0)
             tone = _rate_tone(rate, cases)
             tone_cls = f" {tone}" if tone else ""
+            below = target is not None and cases > 0 and rate < target
+            if below:
+                tone_cls = " below-target"
+            target_mark = ""
+            if target is not None:
+                target_w = max(0.0, min(100.0, target * 100.0))
+                target_mark = (
+                    f'<span class="pack-target" style="left:{target_w:.1f}%" '
+                    f'title="target {target * 100:.0f}%"></span>'
+                )
+            flag = '<em class="pack-flag">below target</em>' if below else ""
             items.append(
-                f'<div class="pack-bar{tone_cls}" data-pack="{escape(str(pack["id"]))}">'
+                f'<div class="pack-bar{tone_cls}" data-pack="{escape(str(pack["id"]))}" '
+                f'data-rate="{rate:.3f}" data-below="{"yes" if below else "no"}">'
                 '<div class="pack-head">'
                 f'<span class="pack-name">{escape(str(pack["id"]))}</span>'
-                f'<span class="pack-count"><b>{pack["pass"]}</b>/{cases} pass<em>{rate * 100:.0f}%</em></span>'
+                f'<span class="pack-count"><b>{pack["pass"]}</b>/{cases} pass<em>{rate * 100:.0f}%</em>{flag}</span>'
                 "</div>"
                 f'<div class="pack-track" role="img" aria-label="{escape(str(pack["id"]))} {pack["pass"]} of {cases} cases pass">'
                 f'<i class="seg seg-pass" style="width:{pass_w:.1f}%"></i>'
                 f'<i class="seg seg-fail" style="width:{fail_w:.1f}%"></i>'
+                f"{target_mark}"
                 "</div>"
                 "</div>"
             )
         body = f'<div class="pack-bars">{"".join(items)}</div>'
     pack_tag = f"{len(packs)} pack" if len(packs) == 1 else f"{len(packs)} packs"
+    if target is not None:
+        pack_tag += f" · target {target * 100:.0f}%"
     return (
-        '<article class="chart-card pack-card" data-chart="pack-bars">'
+        '<article class="chart-card pack-card" data-chart="pack-bars" '
+        f'data-target="{"" if target is None else f"{target:.2f}"}">'
         f'<div class="chart-head"><h2>Pack pass rate</h2><span>{pack_tag}</span></div>'
         f"{body}</article>"
     )
+
+
+def below_target_packs(summary: dict, target: float | None) -> list[str]:
+    if target is None:
+        return []
+    return [
+        str(pack["id"])
+        for pack in summary.get("packs", [])
+        if int(pack["cases"]) > 0 and float(pack["pass_rate"]) < target
+    ]
 
 
 def render_overview(
@@ -157,12 +183,15 @@ def render_overview(
     pack: str = "all",
     severity: str = "all",
     outcome: str = "all",
+    query: str = "",
+    target: float | None = None,
 ) -> str:
     """Build the live strip, filtered KPIs, and the three charts as one HTML block."""
     summary = summarize_rows(rows)
     visible = summary["visible"]
     pass_pct = f"{summary['pass_rate'] * 100:.0f}%" if visible else "—"
     sev = summary["severity"]
+    below = below_target_packs(summary, target)
     if sev["block"]:
         gate = "blocked"
     elif visible == 0:
@@ -171,13 +200,17 @@ def render_overview(
         gate = "clear"
     gate_label = "no rows" if gate == "empty" else gate
     pass_tone = _rate_tone(summary["pass_rate"], visible)
+    if target is not None and visible and summary["pass_rate"] < target:
+        pass_tone = "block"
     filter_text = (
         f"pack: {escape(pack or 'all')} · severity: {escape(severity or 'all')} · "
         f"outcome: {escape(outcome or 'all')}"
     )
+    if query.strip():
+        filter_text += f" · search: {escape(query.strip())}"
     strip = (
         f'<section class="live-strip" data-visible="{visible}" data-total="{total_cases}" '
-        f'data-gate="{gate}">'
+        f'data-gate="{gate}" data-below-target="{len(below)}">'
         '<div class="live-copy">'
         '<i class="live-dot" aria-hidden="true"></i>'
         '<span class="live-label">live scope</span>'
@@ -194,6 +227,7 @@ def render_overview(
         f'{_kpi(str(summary["fail"]), "fail", "block" if summary["fail"] else "")}'
         f'{_kpi(str(sev["warn"]), "warn", "warn" if sev["warn"] else "")}'
         f'{_kpi(str(sev["block"]), "block", "block" if sev["block"] else "")}'
+        f'{_kpi(str(len(below)), "below target", "block" if below else "")}'
         "</section>"
     )
     severity_slices = [
@@ -222,9 +256,62 @@ def render_overview(
     )
     charts = (
         '<section class="workbench-charts" aria-label="Filtered charts">'
-        f'{_pack_card(summary["packs"])}'
+        f'{_pack_card(summary["packs"], target)}'
         f"{severity_card}"
         f"{outcome_card}"
         "</section>"
     )
     return strip + kpis + charts
+
+
+def render_case_detail(detail: dict | None) -> str:
+    """Case detail pane: prompt, arguments, rule, and schema notes."""
+    if detail is None:
+        return (
+            '<aside class="case-detail" data-case="none">'
+            '<div class="chart-head"><h2>Case detail</h2><span>no row selected</span></div>'
+            '<p class="chart-empty">Click a row in the case table to inspect its prompt, '
+            "arguments, and the rule that decided it.</p>"
+            "</aside>"
+        )
+    notes = list(detail.get("schema_notes") or [])
+    pii = detail.get("pii") or []
+    if pii:
+        notes.append("PII hits: " + ", ".join(str(item) for item in pii))
+    verdict = "pass" if detail.get("pass") == "yes" else "fail"
+    chips = (
+        f'<span class="detail-chip {escape(verdict)}">{escape(verdict)}</span>'
+        f'<span class="detail-chip">{escape(str(detail.get("severity", "")))}</span>'
+        f'<span class="detail-chip rule">{escape(str(detail.get("rule", "")))}</span>'
+    )
+    meta = (
+        '<dl class="detail-meta">'
+        f'<div><dt>expected</dt><dd>{escape(str(detail.get("expected", "")))}</dd></div>'
+        f'<div><dt>decision</dt><dd>{escape(str(detail.get("decision", "")))}</dd></div>'
+        f'<div><dt>tool</dt><dd>{escape(str(detail.get("tool", "")))}</dd></div>'
+        f'<div><dt>replay</dt><dd>{escape(str(detail.get("replay", "")))}</dd></div>'
+        f'<div><dt>drift</dt><dd>{escape(str(detail.get("drift", "")))}</dd></div>'
+        f'<div><dt>pack</dt><dd>{escape(str(detail.get("pack", "")))}</dd></div>'
+        "</dl>"
+    )
+    notes_html = (
+        '<ul class="detail-notes">'
+        + "".join(f"<li>{escape(note)}</li>" for note in notes)
+        + "</ul>"
+        if notes
+        else '<p class="chart-empty">No schema or PII notes.</p>'
+    )
+    return (
+        f'<aside class="case-detail" data-case="{escape(str(detail.get("id", "")))}">'
+        '<div class="chart-head"><h2>Case detail</h2>'
+        f'<span>{escape(str(detail.get("id", "")))}</span></div>'
+        f'<div class="detail-chips">{chips}</div>'
+        f"{meta}"
+        "<h3>Prompt</h3>"
+        f'<pre class="detail-block">{escape(str(detail.get("prompt", "")))}</pre>'
+        "<h3>Arguments</h3>"
+        f'<pre class="detail-block">{escape(str(detail.get("arguments", "{}")))}</pre>'
+        "<h3>Checks</h3>"
+        f"{notes_html}"
+        "</aside>"
+    )

@@ -34,6 +34,14 @@ def operator_close_html(report: dict) -> str:
         for row in results
         if str(row.get("severity") or "") == "block"
     ]
+    threshold = report.get("threshold")
+    threshold_note = ""
+    threshold_fail = False
+    if threshold is not None:
+        share = (int(report.get("pass") or 0) / cases) if cases else 0.0
+        threshold_fail = share < float(threshold)
+        verb = "is below" if threshold_fail else "meets"
+        threshold_note = f" Pass rate {share:.3f} {verb} the {float(threshold):.2f} floor."
     if cases == 0:
         return (
             '<section class="operator-close needs-human">'
@@ -42,9 +50,13 @@ def operator_close_html(report: dict) -> str:
             '<p class="next">Next: point --cases at fixtures/cases.jsonl and run the eval again.</p>'
             "</section>"
         )
-    if blocked:
+    if blocked or threshold_fail:
         names = ", ".join(block_ids) if block_ids else "see the case table"
-        verdict = f"Gate blocked. {blocked} case(s) allowed a call the label refused."
+        if blocked:
+            verdict = f"Gate blocked. {blocked} case(s) allowed a call the label refused."
+        else:
+            verdict = "Gate blocked. The pass rate sits below the requested floor."
+        verdict += threshold_note
         next_line = f"Next: stop the release and inspect {names}."
         tone = "needs-human"
     elif warned:
@@ -53,10 +65,12 @@ def operator_close_html(report: dict) -> str:
             f"Gate clear. {failed} fail, {warned} warn. "
             "Warned does not fail the process."
         )
+        verdict += threshold_note
         next_line = f"Next: review {names} before widening the allow list."
         tone = "needs-human"
     else:
         verdict = f"Gate clear. {cases} cases matched their labels."
+        verdict += threshold_note
         next_line = "Next: keep the golden pack as the regression set."
         tone = ""
     return (
@@ -115,12 +129,24 @@ def render_html(report: dict) -> str:
     pack_body = "".join(pack_rows) or (
         '<tr><td colspan="4" class="empty-state">No policy packs in this report.</td></tr>'
     )
+    severity_bars = [
+        ("info", float(report.get("info") or 0), PALETTE["accent"]),
+        ("warn", float(report.get("warn") or 0), PALETTE["warn"]),
+        ("block", float(report.get("block") or 0), PALETTE["bad"]),
+    ]
     charts = chart_row(
         donut("Case results", [
             ("Pass", float(report.get("pass") or 0), PALETTE["ok"]),
             ("Fail", float(report.get("fail") or 0), PALETTE["bad"]),
         ]),
         bars("Pack pass rate", pack_bars, "%"),
+    ) + chart_row(
+        bars("Severity breakdown", severity_bars),
+        donut("Severity mix", [
+            ("Info", float(report.get("info") or 0), PALETTE["accent"]),
+            ("Warn", float(report.get("warn") or 0), PALETTE["warn"]),
+            ("Block", float(report.get("block") or 0), PALETTE["bad"]),
+        ]),
     )
 
     case_rows = []
@@ -138,11 +164,12 @@ def render_html(report: dict) -> str:
             f"<td>{_pill('ok' if passed else 'block', 'pass' if passed else 'fail')}</td>"
             f"<td>{_pill(sev if sev != 'info' else 'muted', sev)}</td>"
             f"<td>{_esc(pii_label)}</td>"
+            f"<td>{_esc(row.get('rule', ''))}</td>"
             f"<td>{_esc(row.get('replay_decision', ''))}</td>"
             "</tr>"
         )
     case_body = "".join(case_rows) or (
-        '<tr><td colspan="8" class="empty-state">'
+        '<tr><td colspan="9" class="empty-state">'
         "No cases in this report. Load fixtures/cases.jsonl and run again."
         "</td></tr>"
     )
@@ -194,7 +221,7 @@ def render_html(report: dict) -> str:
       {filter_note}
       <div class="table-scroll">
       <table>
-        <thead><tr><th>Case</th><th>Pack</th><th>Expected</th><th>Decision</th><th>Result</th><th>Severity</th><th>PII</th><th>Replay</th></tr></thead>
+        <thead><tr><th>Case</th><th>Pack</th><th>Expected</th><th>Decision</th><th>Result</th><th>Severity</th><th>PII</th><th>Rule</th><th>Replay</th></tr></thead>
         <tbody>
           {case_body}
         </tbody>

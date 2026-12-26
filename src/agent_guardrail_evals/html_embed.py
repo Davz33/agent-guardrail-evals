@@ -8,7 +8,7 @@ _LAYOUT = """
 main { max-width: 1120px; margin: 0 auto; padding: 8px 4px 28px; }
 .lede { margin: 0 0 16px; color: var(--muted); max-width: 62ch; }
 @media (min-width: 421px) {
-  .kpis { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); }
 }
 .kpis { margin-bottom: 14px; }
 .kpi { padding: 10px 10px 8px; }

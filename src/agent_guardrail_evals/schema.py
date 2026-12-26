@@ -10,6 +10,11 @@ ARG_MAX_LEN: dict[str, int] = {
     "audience": 64,
 }
 
+# Inclusive bounds for integer fields. A limit of 0 or 5000 is refused.
+ARG_RANGES: dict[str, tuple[int, int]] = {
+    "limit": (1, 50),
+}
+
 TOOL_SCHEMAS: dict[str, dict] = {
     "search_docs": {
         "required": ("query",),
@@ -45,6 +50,7 @@ def check_arguments(tool: str, arguments: object) -> dict:
             "type_errors": [],
             "unknown": sorted(str(key) for key in payload),
             "length_errors": [],
+            "range_errors": [],
         }
     types: dict[str, str] = schema["types"]
     missing = [key for key in schema["required"] if key not in payload]
@@ -63,11 +69,23 @@ def check_arguments(tool: str, arguments: object) -> dict:
         if len(value) > cap:
             length_errors.append({"key": str(key), "max": cap, "len": len(value)})
     length_errors.sort(key=lambda row: str(row["key"]))
+    range_errors: list[dict[str, object]] = []
+    for key, bounds in ARG_RANGES.items():
+        value = payload.get(key)
+        if not isinstance(value, int) or isinstance(value, bool):
+            continue
+        low, high = bounds
+        if value < low or value > high:
+            range_errors.append(
+                {"key": key, "min": low, "max": high, "value": value}
+            )
+    range_errors.sort(key=lambda row: str(row["key"]))
     return {
         "missing": missing,
         "type_errors": type_errors,
         "unknown": unknown,
         "length_errors": length_errors,
+        "range_errors": range_errors,
     }
 
 
@@ -77,4 +95,5 @@ def schema_blocks(report: dict) -> bool:
         or report["type_errors"]
         or report["unknown"]
         or report.get("length_errors")
+        or report.get("range_errors")
     )
