@@ -2,7 +2,7 @@
 
 A small eval kit for a tool-using agent. Labelled cases try to make the agent ignore policy, call a forbidden tool, leak a fake secret, or pass a badly shaped argument. The loop scores each case, runs it a second time, and writes a pass/fail report.
 
-![Live Shiny guardrail console with search, case detail pane, pass target, and reactive charts](docs/screenshots/workbench.png)
+![Live Shiny guardrail console with gate banner, scorecard rail, pack bars, severity mix, worst-first case table, and case detail pane](docs/screenshots/workbench.png)
 
 Live demo: <https://agent-guardrail-evals-workbench.telezueri.workers.dev> — Cloudflare-hosted Shiny guardrail console (Cloudflare Containers; wakes on the first request after idle).
 
@@ -76,7 +76,7 @@ pytest
 python -m agent_guardrail_evals bench
 ```
 
-`app` opens the eval console: filter by pack, severity, pass/fail, free-text search, set a pass target, click a row for the case detail pane (prompt, arguments, rule, schema and PII notes), and download the visible rows as CSV or JSON. Reset filters returns to the full golden set. R: `Rscript r/analyze.R` after `--csv`.
+`app` opens the eval console on the audit-ledger light theme (Bricolage Grotesque + Spline Sans, self-hosted from `app/www/fonts` so the container renders fonts with internet off): a gate banner stating the verdict and pass rate against the target, a seven-cell scorecard rail, pack pass-rate bars with target markers, a severity mix ledger and a pass/fail ring, and a case table ordered worst-first with per-row pass and severity cues. Filter by pack, severity or outcome (each select shows live counts), run free-text search, set a pass target, click a row for the case detail pane (prompt, arguments, rule, schema and PII notes), and download the visible rows as CSV or JSON. An empty scope shows an explicit empty panel with the reset hint. Reset filters returns to the full golden set. R: `Rscript r/analyze.R` after `--csv`.
 
 The JSON report is `.demo-output/eval-report.json`. The same run also writes `.demo-output/eval-report.html`, and optional CSV or JUnit beside it.
 
@@ -97,7 +97,7 @@ python -m agent_guardrail_evals compare .demo-output/before.json .demo-output/ev
 
 ## Reports
 
-The eval report is the gate close. It says whether the process is clear or blocked, which warn row a human should read, and the next step before anyone widens the allow list. Pack rates, a severity breakdown, and the case table (with the first rule that fired) sit under that close.
+The eval report is the gate close, and it uses the same light desk family as the console with fonts embedded in the HTML. It says whether the process is clear or blocked, which warn row a human should read, and the next step before anyone widens the allow list. Pack rates, a severity breakdown, and the case table (with the first rule that fired) sit under that close.
 
 The workbench is the live filter console. The same run writes the HTML report.
 
@@ -151,13 +151,13 @@ make -C cpp
 
 `python -m agent_guardrail_evals bench` times all three on the public bench file, fails if their counts differ, and writes `.demo-output/bench.html`. `bench --synthetic --n 20000` times generated rows.
 
-On this laptop, 26 December 2026, 19,715 public cases, mean of 3 runs after one untimed warm-up, process start included:
+On this laptop, 28 December 2026, 19,715 public cases, mean of 3 runs after one untimed warm-up, process start included:
 
 | Engine | Mean wall time | Cases per second |
 | --- | ---: | ---: |
-| Python | 1547.2 ms | 12,742 |
-| C++ | 255.8 ms | 77,084 |
-| Rattle (rustc of dialect source) | 219.7 ms | 89,735 |
+| Python | 1423.2 ms | 13,853 |
+| C++ | 227.4 ms | 86,716 |
+| Rattle (rustc of dialect source) | 213.2 ms | 92,479 |
 
 Fastest on that run: Rattle (host build).
 

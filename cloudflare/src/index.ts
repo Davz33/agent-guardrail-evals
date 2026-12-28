@@ -42,11 +42,19 @@ export class WorkbenchContainer extends DurableObject<Env> {
 
   private async startAndWaitForPort(): Promise<void> {
     const container = this.ctx.container!;
-    if (!container.running) {
-      const image = container.images?.base ?? this.env.WORKBENCH_IMAGE;
-      if (!image) {
-        throw new Error("No container image configured for WorkbenchContainer");
+    const image = container.images?.base ?? this.env.WORKBENCH_IMAGE;
+    if (!image) {
+      throw new Error("No container image configured for WorkbenchContainer");
+    }
+    // durable_object policy keeps a running container on its startup image.
+    // Swap it out when the Worker carries a newer digest so a deploy lands.
+    if (container.running) {
+      const info = await container.inspect().catch(() => undefined);
+      if (info && info.image !== "" && info.image !== image) {
+        await container.destroy();
       }
+    }
+    if (!container.running) {
       container.start({
         image,
         instance: "basic",

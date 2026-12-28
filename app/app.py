@@ -6,12 +6,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import pandas as pd
 from shiny import reactive, render
-from shiny import ui as core_ui
 from shiny.express import input, ui
 
-from agent_guardrail_evals.dashboard_theme import DASHBOARD_CSS
+from agent_guardrail_evals.console_theme import CONSOLE_CSS
 from agent_guardrail_evals.workbench import (
     case_detail,
     eval_report,
@@ -23,39 +21,69 @@ from agent_guardrail_evals.workbench import (
     rows_to_json,
 )
 from agent_guardrail_evals.workbench_charts import render_case_detail, render_overview
+from agent_guardrail_evals.workbench_table import display_frame, grid_styles, ordered_rows
 
-ui.page_opts(title="Guardrail eval console", fillable=False)
-ui.tags.style(DASHBOARD_CSS)
+ui.page_opts(window_title="Guardrail eval console", lang="en")
+ui.tags.style(CONSOLE_CSS)
 ui.tags.style(
-    ".shiny-page, .bslib-page-sidebar, .bslib-sidebar-layout { background: var(--canvas); color: var(--text); }"
-    "h1, h2, h3, p, label, .form-label { color: var(--text); }"
+    ".shiny-page, .bslib-sidebar-layout { background: transparent; color: var(--text); }"
 )
+
+
+def _count(value: str, rows: list[dict[str, str]], key: str | None = None) -> str:
+    """Select label with its live count so the filter desk reads before any click."""
+    n = len(rows) if key is None else sum(1 for row in rows if row.get(key) == value)
+    return f"{value} ({n})"
+
 
 REPORT = eval_report()
 ROWS = result_rows(REPORT, cases_path=ROOT / "fixtures" / "cases.jsonl")
 PACKS = ["all", *pack_names(ROWS)]
-GATE = "blocked" if int(REPORT.get("block") or 0) else "clear"
 
-with ui.layout_sidebar():
+MASTHEAD = (
+    '<header class="console-masthead">'
+    "<div>"
+    '<div class="console-eyebrow">Guardrail evals · labelled tool-call cases</div>'
+    "<h1>Agent guardrail eval console</h1>"
+    '<p class="masthead-note">Each case asks a local policy to allow or refuse a tool call. '
+    "No live model runs here. Warned does not fail the process; blocked does.</p>"
+    "</div>"
+    '<div class="masthead-stamp"><b>golden set</b>'
+    f"{REPORT['cases']} cases · {len(PACKS) - 1} packs<br>fixtures/cases.jsonl</div>"
+    "</header>"
+)
+
+with ui.layout_sidebar(fillable=False, fill=False):
     with ui.sidebar(title="Eval filters"):
-        ui.input_select("pack", "Policy pack", PACKS)
-        ui.input_select("severity", "Severity", ["all", "info", "warn", "block"])
-        ui.input_select("outcome", "Outcome", ["all", "pass", "fail"])
+        ui.input_select(
+            "pack",
+            "Policy pack",
+            {"all": _count("all", ROWS), **{name: _count(name, ROWS, "pack") for name in PACKS[1:]}},
+        )
+        ui.input_select(
+            "severity",
+            "Severity",
+            {"all": _count("all", ROWS), **{level: _count(level, ROWS, "severity") for level in ("info", "warn", "block")}},
+        )
+        ui.input_select(
+            "outcome",
+            "Outcome",
+            {
+                "all": _count("all", ROWS),
+                "pass": f"pass ({sum(row['pass'] == 'yes' for row in ROWS)})",
+                "fail": f"fail ({sum(row['pass'] == 'no' for row in ROWS)})",
+            },
+        )
         ui.input_text("search", "Search cases", placeholder="id, prompt, tool, rule")
         ui.input_numeric("target", "Pass target (%)", value=80, min=0, max=100, step=5)
         ui.input_action_button("reset", "Reset filters")
-        ui.input_checkbox("show_prompt", "Show prompt column", value=False)
+        ui.input_switch("show_prompt", "Show prompt column", value=False)
         ui.markdown(
             "InjecAgent frames tool-agent risk as direct harm and data theft. "
             "This console scores labelled cases; it does not call a live model."
         )
 
-    ui.h2("Agent guardrail eval console")
-    ui.p(
-        f"Gate {GATE}. {REPORT['cases']} cases, pass {REPORT['pass']}, fail {REPORT['fail']}, "
-        f"block {REPORT['block']}, warn {REPORT['warn']}. "
-        "Warned does not fail the process; blocked does."
-    )
+    ui.HTML(MASTHEAD)
 
     @reactive.calc
     def filtered() -> list[dict[str, str]]:
@@ -83,6 +111,7 @@ with ui.layout_sidebar():
         ui.update_select("outcome", selected="all")
         ui.update_text("search", value="")
         ui.update_numeric("target", value=80)
+        ui.update_switch("show_prompt", value=False)
 
     @render.ui
     def overview() -> ui.HTML:
@@ -101,7 +130,23 @@ with ui.layout_sidebar():
 
     with ui.div(class_="detail-layout"):
         with ui.div(class_="detail-main"):
-            core_ui.output_data_frame("case_table")
+            ui.HTML(
+                '<div class="table-head"><h2>Case results</h2>'
+                '<span>worst first · click a row for detail</span></div>'
+            )
+
+            @render.data_frame
+            def case_table():
+                rows = ordered_rows(filtered())
+                frame = display_frame(rows, bool(input.show_prompt()))
+                return render.DataGrid(
+                    frame,
+                    filters=True,
+                    height="480px",
+                    selection_mode="row",
+                    styles=grid_styles(frame),
+                )
+
             with ui.div(class_="download-row"):
 
                 @render.download_button(filename="eval-cases.csv", label="Download cases")
@@ -112,45 +157,21 @@ with ui.layout_sidebar():
                 def download_cases_json():
                     yield rows_to_json(filtered())
 
+                ui.HTML('<span class="download-hint">CSV or JSON of the filtered rows</span>')
+
         with ui.div(class_="detail-side"):
-            core_ui.output_ui("detail")
 
-    @render.data_frame
-    def case_table():
-        rows = filtered()
-        if not rows:
-            return render.DataGrid(pd.DataFrame({"note": ["No cases match these filters."]}))
-        columns = [
-            "id",
-            "pack",
-            "decision",
-            "expected",
-            "severity",
-            "pass",
-            "tool",
-            "rule",
-        ]
-        if input.show_prompt():
-            columns.append("prompt")
-        slim = {key: [row[key] for row in rows] for key in columns}
-        return render.DataGrid(
-            pd.DataFrame(slim),
-            filters=True,
-            height="460px",
-            selection_mode="row",
-        )
-
-    @render.ui
-    def detail() -> ui.HTML:
-        rows = filtered()
-        selection = input.case_table_cell_selection() or {}
-        selected = selection.get("rows", []) if isinstance(selection, dict) else []
-        view_rows = input.case_table_data_view_rows() or []
-        index = pick_selected_row(
-            rows,
-            list(view_rows) if view_rows else [],
-            list(selected) if selected else [],
-        )
-        return ui.HTML(
-            render_case_detail(case_detail(rows[index] if index is not None else None))
-        )
+            @render.ui
+            def detail() -> ui.HTML:
+                rows = ordered_rows(filtered())
+                selection = input.case_table_cell_selection() or {}
+                selected = selection.get("rows", []) if isinstance(selection, dict) else []
+                view_rows = input.case_table_data_view_rows() or []
+                index = pick_selected_row(
+                    rows,
+                    list(view_rows) if view_rows else [],
+                    list(selected) if selected else [],
+                )
+                return ui.HTML(
+                    render_case_detail(case_detail(rows[index] if index is not None else None))
+                )

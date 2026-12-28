@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from agent_guardrail_evals.dashboard_theme import DASHBOARD_CSS
+from agent_guardrail_evals.fonts import font_face_css
 
 _LAYOUT = """
 main { max-width: 1120px; margin: 0 auto; padding: 8px 4px 28px; }
@@ -26,9 +27,9 @@ main { max-width: 1120px; margin: 0 auto; padding: 8px 4px 28px; }
 }
 .gate { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .note { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
-.pill.ok { color: #04140a; background: var(--teal); border-color: var(--teal); }
-.pill.warn { color: #1a1404; background: var(--amber); border-color: var(--amber); }
-.pill.block { color: #1a0508; background: var(--red); border-color: var(--red); }
+.pill.ok { color: var(--citron-ink); background: var(--citron); border-color: #b6d450; }
+.pill.warn { color: var(--amber); background: var(--amber-soft); border-color: var(--amber-soft); }
+.pill.block { color: #fff6f3; background: var(--red); border-color: var(--red); }
 .pill.muted { color: var(--muted); background: transparent; }
 @media (max-width: 420px) {
   .kpis { grid-template-columns: 1fr 1fr !important; }
@@ -38,23 +39,23 @@ main { max-width: 1120px; margin: 0 auto; padding: 8px 4px 28px; }
 
 
 _BENCH = """
-main { max-width: 880px; margin: 0 auto; padding: 28px 24px 48px; }
+main { max-width: 900px; margin: 0 auto; padding: 28px 24px 48px; }
 .num { font-variant-numeric: tabular-nums; color: var(--teal); font-weight: 600; }
 .spark { width: 40%; }
 .bar {
   display: inline-block;
   height: 8px;
-  border-radius: 0;
-  background: var(--accent);
+  border-radius: 1px;
+  background: var(--forest-bright);
 }
-strong { color: var(--accent-alt); }
+strong { color: var(--forest); }
 """
 
 
 def fstring_css() -> str:
     # Interpolated into an f-string; do not double braces here.
-    return DASHBOARD_CSS + _LAYOUT
+    return font_face_css(embed=True) + DASHBOARD_CSS + _LAYOUT
 
 
 def fstring_css_bench() -> str:
-    return DASHBOARD_CSS + _BENCH
+    return font_face_css(embed=True) + DASHBOARD_CSS + _BENCH
