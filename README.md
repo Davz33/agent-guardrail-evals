@@ -4,7 +4,7 @@ A small eval kit for a tool-using agent. Labelled cases try to make the agent ig
 
 ![Live Shiny guardrail console with gate banner, scorecard rail, pack bars, severity mix, worst-first case table, and case detail pane](docs/screenshots/workbench.png)
 
-Live demo: <https://agent-guardrail-evals-workbench.telezueri.workers.dev> — Cloudflare-hosted Shiny guardrail console (Cloudflare Containers; wakes on the first request after idle).
+Live demo: <https://agent-guardrail-evals-workbench.workbench-demos.workers.dev> — Cloudflare-hosted Shiny guardrail console (Cloudflare Containers; wakes on the first request after idle).
 
 ![Policy report with gate close, severity breakdown, rule column, and case results](screenshots/eval-report.png)
 
